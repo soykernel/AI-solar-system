@@ -1,0 +1,652 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Interactive Solar System</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: #060913;
+      color: #f8fafc;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-height: 100vh;
+      padding: 16px;
+    }
+    h1 {
+      margin: 0 0 4px 0;
+      font-size: 1.4rem;
+      text-align: center;
+    }
+    p.subtitle {
+      margin: 0 0 14px 0;
+      color: #94a3b8;
+      font-size: 0.9rem;
+      text-align: center;
+    }
+
+    /* Controls Bar */
+    .controls {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+      align-items: center;
+      justify-content: center;
+      background: #0f172a;
+      padding: 12px 16px;
+      border-radius: 10px;
+      border: 1px solid #1e293b;
+      max-width: 1120px;
+      width: 100%;
+      margin-bottom: 14px;
+      position: relative;
+    }
+    button {
+      background: #2563eb;
+      color: white;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: 600;
+      font-size: 0.85rem;
+    }
+    button:hover { background: #1d4ed8; }
+    button.secondary { background: #334155; }
+    button.secondary:hover { background: #475569; }
+    button.active-frame { background: #10b981; }
+
+    /* Dropdown Menu */
+    .dropdown {
+      position: relative;
+      display: inline-block;
+    }
+    .dropdown-btn {
+      background: #4f46e5;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .dropdown-btn:hover { background: #4338ca; }
+    .dropdown-menu {
+      display: none;
+      position: absolute;
+      top: 110%;
+      left: 0;
+      background: #1e293b;
+      border: 1px solid #334155;
+      border-radius: 8px;
+      padding: 10px;
+      min-width: 220px;
+      z-index: 100;
+      box-shadow: 0 10px 25px rgba(0, 0, 0, 0.5);
+    }
+    .dropdown-menu.open { display: block; }
+    .dropdown-actions {
+      display: flex;
+      gap: 6px;
+      margin-bottom: 8px;
+      padding-bottom: 8px;
+      border-bottom: 1px solid #334155;
+    }
+    .dropdown-actions button {
+      flex: 1;
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      background: #334155;
+    }
+    .dropdown-actions button:hover { background: #475569; }
+    .planet-option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 6px 4px;
+      cursor: pointer;
+      border-radius: 4px;
+      font-size: 0.88rem;
+      user-select: none;
+    }
+    .planet-option:hover { background: #334155; }
+    .color-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    label.slider-label {
+      font-size: 0.85rem;
+      color: #cbd5e1;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .stats {
+      font-size: 0.85rem;
+      color: #e2e8f0;
+      min-width: 135px;
+      text-align: right;
+    }
+
+    /* Main Layout: Canvas + Details Sidebar */
+    .main-grid {
+      display: grid;
+      grid-template-columns: 1fr 340px;
+      gap: 16px;
+      max-width: 1120px;
+      width: 100%;
+      align-items: start;
+    }
+    @media (max-width: 920px) {
+      .main-grid { grid-template-columns: 1fr; }
+    }
+    canvas {
+      background: radial-gradient(circle at center, #11182c 0%, #05070f 100%);
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+
+    /* Details Sidebar */
+    .details-panel {
+      background: #0f172a;
+      border: 1px solid #1e293b;
+      border-radius: 12px;
+      padding: 14px;
+      max-height: 680px;
+      overflow-y: auto;
+    }
+    .details-panel h2 {
+      margin: 0 0 10px 0;
+      font-size: 1.05rem;
+      color: #f1f5f9;
+      border-bottom: 1px solid #1e293b;
+      padding-bottom: 8px;
+    }
+    .planet-card {
+      background: #1e293b;
+      border-radius: 8px;
+      padding: 10px 12px;
+      margin-bottom: 10px;
+      border-left: 4px solid #3b82f6;
+      font-size: 0.82rem;
+    }
+    .planet-card-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-weight: 700;
+      font-size: 0.95rem;
+      margin-bottom: 6px;
+    }
+    .badge {
+      font-size: 0.7rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      font-weight: 600;
+    }
+    .badge-retro { background: #991b1b; color: #fecaca; }
+    .badge-pro { background: #065f46; color: #a7f3d0; }
+    .detail-row {
+      display: flex;
+      justify-content: space-between;
+      margin: 3px 0;
+      color: #cbd5e1;
+    }
+    .detail-row span:first-child { color: #94a3b8; }
+    .empty-msg {
+      color: #94a3b8;
+      font-size: 0.85rem;
+      text-align: center;
+      padding: 20px 0;
+    }
+  </style>
+</head>
+<body>
+
+  <h1>Solar System Orbits & Rotation Explorer</h1>
+  <p class="subtitle">Select planets from the dropdown to compare their orbital and rotational mechanics</p>
+
+  <div class="controls">
+    <!-- Planet Selector Dropdown -->
+    <div class="dropdown" id="planetDropdown">
+      <button class="dropdown-btn" id="dropdownToggle">Select Planets ▼</button>
+      <div class="dropdown-menu" id="dropdownMenu">
+        <div class="dropdown-actions">
+          <button type="button" id="selectAllBtn">All 8</button>
+          <button type="button" id="selectInnerBtn">Inner 4</button>
+          <button type="button" id="clearAllBtn">None</button>
+        </div>
+        <div id="checkboxList"></div>
+      </div>
+    </div>
+
+    <button id="playPauseBtn">Pause</button>
+    <button id="sunFrameBtn" class="active-frame">Center: Sun</button>
+    <button id="earthFrameBtn" class="secondary">Center: Earth</button>
+    <button id="clearTrailsBtn" class="secondary">Clear Trails</button>
+
+    <label class="slider-label">
+      Speed:
+      <input id="speedSlider" type="range" min="0.1" max="5" step="0.1" value="1" />
+    </label>
+
+    <div class="stats">
+      Earth Days: <strong id="daysText">0</strong>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <canvas id="solarCanvas" width="740" height="680"></canvas>
+
+    <div class="details-panel">
+      <h2>Selected Planet Data</h2>
+      <div id="planetCardsContainer"></div>
+    </div>
+  </div>
+
+  <script>
+    const canvas = document.getElementById("solarCanvas");
+    const ctx = canvas.getContext("2d");
+
+    const dropdownToggle = document.getElementById("dropdownToggle");
+    const dropdownMenu = document.getElementById("dropdownMenu");
+    const checkboxList = document.getElementById("checkboxList");
+    const planetCardsContainer = document.getElementById("planetCardsContainer");
+
+    const playPauseBtn = document.getElementById("playPauseBtn");
+    const sunFrameBtn = document.getElementById("sunFrameBtn");
+    const earthFrameBtn = document.getElementById("earthFrameBtn");
+    const clearTrailsBtn = document.getElementById("clearTrailsBtn");
+    const speedSlider = document.getElementById("speedSlider");
+    const daysText = document.getElementById("daysText");
+
+    // Complete astronomical dataset
+    const planets = [
+      {
+        name: "Mercury",
+        dist: 48,
+        radius: 5.5,
+        color: "#a8a29e",
+        orbitDays: 87.97,
+        spinDays: 58.65,
+        orbitDir: "Anticlockwise (Prograde)",
+        spinDir: "Anticlockwise (Prograde)",
+        siderealDay: "58.65 Earth days",
+        solarDay: "175.97 Earth days",
+        axialTilt: "0.03°",
+        visible: true,
+        trail: []
+      },
+      {
+        name: "Venus",
+        dist: 76,
+        radius: 8.0,
+        color: "#eab308",
+        orbitDays: 224.70,
+        spinDays: -243.02, // Negative = Clockwise
+        orbitDir: "Anticlockwise (Prograde)",
+        spinDir: "Clockwise (Retrograde)",
+        siderealDay: "243.02 Earth days",
+        solarDay: "116.75 Earth days",
+        axialTilt: "177.36°",
+        visible: true,
+        trail: []
+      },
+      {
+        name: "Earth",
+        dist: 108,
+        radius: 8.5,
+        color: "#3b82f6",
+        orbitDays: 365.26,
+        spinDays: 0.997,
+        orbitDir: "Anticlockwise (Prograde)",
+        spinDir: "Anticlockwise (Prograde)",
+        siderealDay: "23h 56m (0.997d)",
+        solarDay: "24h 00m (1.00d)",
+        axialTilt: "23.44°",
+        visible: true,
+        trail: []
+      },
+      {
+        name: "Mars",
+        dist: 142,
+        radius: 6.5,
+        color: "#ef4444",
+        orbitDays: 686.98,
+        spinDays: 1.026,
+        orbitDir: "Anticlockwise (Prograde)",
+        spinDir: "Anticlockwise (Prograde)",
+        siderealDay: "24h 37m (1.03d)",
+        solarDay: "24h 39m (1.03d)",
+        axialTilt: "25.19°",
+        visible: true,
+        trail: []
+      },
+      {
+        name: "Jupiter",
+        dist: 192,
+        radius: 14.5,
+        color: "#f97316",
+        orbitDays: 4332.59,
+        spinDays: 0.414,
+        orbitDir: "Anticlockwise (Prograde)",
+        spinDir: "Anticlockwise (Prograde)",
+        siderealDay: "9h 55m (0.41d)",
+        solarDay: "9h 55m (0.41d)",
+        axialTilt: "3.13°",
+        visible: false,
+        trail: []
+      },
+      {
+        name: "Saturn",
+        dist: 242,
+        radius: 12.5,
+        color: "#fde047",
+        orbitDays: 10759.22,
+        spinDays: 0.444,
+        orbitDir: "Anticlockwise (Prograde)",
+        spinDir: "Anticlockwise (Prograde)",
+        siderealDay: "10h 33m (0.44d)",
+        solarDay: "10h 33m (0.44d)",
+        axialTilt: "26.73°",
+        hasRing: true,
+        visible: false,
+        trail: []
+      },
+      {
+        name: "Uranus",
+        dist: 288,
+        radius: 10.0,
+        color: "#38bdf8",
+        orbitDays: 30688.5,
+        spinDays: -0.718, // Negative = Clockwise
+        orbitDir: "Anticlockwise (Prograde)",
+        spinDir: "Clockwise (Retrograde)",
+        siderealDay: "17h 14m (0.72d)",
+        solarDay: "17h 14m (0.72d)",
+        axialTilt: "97.77°",
+        visible: false,
+        trail: []
+      },
+      {
+        name: "Neptune",
+        dist: 326,
+        radius: 9.5,
+        color: "#6366f1",
+        orbitDays: 60182.0,
+        spinDays: 0.671,
+        orbitDir: "Anticlockwise (Prograde)",
+        spinDir: "Anticlockwise (Prograde)",
+        siderealDay: "16h 06m (0.67d)",
+        solarDay: "16h 06m (0.67d)",
+        axialTilt: "28.32°",
+        visible: false,
+        trail: []
+      }
+    ];
+
+    let earthDays = 0;
+    let isRunning = true;
+    let referenceFrame = "sun";
+    let lastTime = performance.now();
+
+    function clearTrails() {
+      planets.forEach(p => p.trail = []);
+    }
+
+    // Build dropdown checkboxes and side panel cards
+    function renderUI() {
+      checkboxList.innerHTML = "";
+      planetCardsContainer.innerHTML = "";
+
+      let visibleCount = 0;
+
+      planets.forEach((p, idx) => {
+        // Dropdown item
+        const label = document.createElement("label");
+        label.className = "planet-option";
+
+        const cb = document.createElement("input");
+        cb.type = "checkbox";
+        cb.checked = p.visible;
+        cb.addEventListener("change", () => {
+          p.visible = cb.checked;
+          p.trail = [];
+          renderUI();
+        });
+
+        const dot = document.createElement("span");
+        dot.className = "color-dot";
+        dot.style.background = p.color;
+
+        label.appendChild(cb);
+        label.appendChild(dot);
+        label.appendChild(document.createTextNode(p.name));
+        checkboxList.appendChild(label);
+
+        // Info card for selected planets
+        if (p.visible) {
+          visibleCount++;
+          const isRetro = p.spinDays < 0;
+          const card = document.createElement("div");
+          card.className = "planet-card";
+          card.style.borderLeftColor = p.color;
+
+          card.innerHTML = `
+            <div class="planet-card-header">
+              <span>${p.name}</span>
+              <span class="badge ${isRetro ? "badge-retro" : "badge-pro"}">
+                ${isRetro ? "Clockwise Spin" : "Anticlockwise Spin"}
+              </span>
+            </div>
+            <div class="detail-row"><span>Orbit Direction:</span> <strong>${p.orbitDir}</strong></div>
+            <div class="detail-row"><span>Orbital Period (Year):</span> <strong>${p.orbitDays} Earth days</strong></div>
+            <div class="detail-row"><span>Spin Direction:</span> <strong>${p.spinDir}</strong></div>
+            <div class="detail-row"><span>Sidereal Day (Spin):</span> <strong>${p.siderealDay}</strong></div>
+            <div class="detail-row"><span>Solar Day:</span> <strong>${p.solarDay}</strong></div>
+            <div class="detail-row"><span>Axial Tilt:</span> <strong>${p.axialTilt}</strong></div>
+          `;
+          planetCardsContainer.appendChild(card);
+        }
+      });
+
+      if (visibleCount === 0) {
+        planetCardsContainer.innerHTML = `<div class="empty-msg">Sun only. Open <strong>Select Planets</strong> above to add planets.</div>`;
+      }
+    }
+
+    // Dropdown open/close toggle
+    dropdownToggle.addEventListener("click", (e) => {
+      e.stopPropagation();
+      dropdownMenu.classList.toggle("open");
+    });
+
+    document.addEventListener("click", (e) => {
+      if (!document.getElementById("planetDropdown").contains(e.target)) {
+        dropdownMenu.classList.remove("open");
+      }
+    });
+
+    // Quick preset buttons inside dropdown
+    document.getElementById("selectAllBtn").addEventListener("click", () => {
+      planets.forEach(p => { p.visible = true; p.trail = []; });
+      renderUI();
+    });
+
+    document.getElementById("selectInnerBtn").addEventListener("click", () => {
+      planets.forEach((p, i) => { p.visible = i < 4; p.trail = []; });
+      renderUI();
+    });
+
+    document.getElementById("clearAllBtn").addEventListener("click", () => {
+      planets.forEach(p => { p.visible = false; p.trail = []; });
+      renderUI();
+    });
+
+    // Playback & Reference Frame Controls
+    playPauseBtn.addEventListener("click", () => {
+      isRunning = !isRunning;
+      playPauseBtn.textContent = isRunning ? "Pause" : "Resume";
+      if (isRunning) lastTime = performance.now();
+    });
+
+    sunFrameBtn.addEventListener("click", () => {
+      referenceFrame = "sun";
+      sunFrameBtn.className = "active-frame";
+      earthFrameBtn.className = "secondary";
+      clearTrails();
+    });
+
+    earthFrameBtn.addEventListener("click", () => {
+      referenceFrame = "earth";
+      // Automatically ensure Earth is visible when centering on Earth
+      const earth = planets.find(p => p.name === "Earth");
+      if (earth && !earth.visible) {
+        earth.visible = true;
+        renderUI();
+      }
+      earthFrameBtn.className = "active-frame";
+      sunFrameBtn.className = "secondary";
+      clearTrails();
+    });
+
+    clearTrailsBtn.addEventListener("click", clearTrails);
+
+    function draw(now) {
+      const dt = (now - lastTime) / 1000;
+      lastTime = now;
+
+      if (isRunning) {
+        const speed = parseFloat(speedSlider.value);
+        earthDays += dt * 30 * speed; // 30 Earth days per second at 1x speed
+        daysText.textContent = Math.floor(earthDays).toLocaleString();
+      }
+
+      const cx = canvas.width / 2;
+      const cy = canvas.height / 2;
+
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      // Calculate Earth's heliocentric position for reference switching
+      const earth = planets[2];
+      const earthAngle = -(earthDays / earth.orbitDays) * Math.PI * 2;
+      const earthHelioX = Math.cos(earthAngle) * earth.dist;
+      const earthHelioY = Math.sin(earthAngle) * earth.dist;
+
+      const offsetX = referenceFrame === "earth" ? -earthHelioX : 0;
+      const offsetY = referenceFrame === "earth" ? -earthHelioY : 0;
+
+      // Draw Orbit Guide Rings (only for visible planets in Sun-centered mode)
+      if (referenceFrame === "sun") {
+        planets.forEach(p => {
+          if (!p.visible) return;
+          ctx.beginPath();
+          ctx.arc(cx, cy, p.dist, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+          ctx.lineWidth = 1;
+          ctx.stroke();
+        });
+      }
+
+      // Draw Sun (Always Visible)
+      const sunX = cx + offsetX;
+      const sunY = cy + offsetY;
+      ctx.beginPath();
+      ctx.arc(sunX, sunY, 20, 0, Math.PI * 2);
+      ctx.fillStyle = "#fbbf24";
+      ctx.shadowColor = "#f59e0b";
+      ctx.shadowBlur = 24;
+      ctx.fill();
+      ctx.shadowBlur = 0;
+
+      ctx.fillStyle = "#fde68a";
+      ctx.font = "bold 12px sans-serif";
+      ctx.fillText("Sun", sunX - 11, sunY + 34);
+
+      // Draw Visible Planets
+      planets.forEach(p => {
+        if (!p.visible) return;
+
+        // Anticlockwise orbit = negative angle in HTML5 Canvas
+        const orbitAngle = -(earthDays / p.orbitDays) * Math.PI * 2;
+        const helioX = Math.cos(orbitAngle) * p.dist;
+        const helioY = Math.sin(orbitAngle) * p.dist;
+
+        const screenX = cx + helioX + offsetX;
+        const screenY = cy + helioY + offsetY;
+
+        // Motion trail
+        if (isRunning) {
+          p.trail.push({ x: screenX, y: screenY });
+          const maxTrail = referenceFrame === "earth" ? 260 : 80;
+          if (p.trail.length > maxTrail) p.trail.shift();
+        }
+
+        if (p.trail.length > 1) {
+          ctx.beginPath();
+          ctx.moveTo(p.trail[0].x, p.trail[0].y);
+          for (let i = 1; i < p.trail.length; i++) {
+            ctx.lineTo(p.trail[i].x, p.trail[i].y);
+          }
+          ctx.strokeStyle = p.color + "55";
+          ctx.lineWidth = 1.5;
+          ctx.stroke();
+        }
+
+        // Saturn's Ring
+        if (p.hasRing) {
+          ctx.beginPath();
+          ctx.ellipse(screenX, screenY, p.radius * 1.85, p.radius * 0.65, -0.35, 0, Math.PI * 2);
+          ctx.strokeStyle = "rgba(253, 224, 71, 0.7)";
+          ctx.lineWidth = 2.5;
+          ctx.stroke();
+        }
+
+        // Planet Body
+        ctx.beginPath();
+        ctx.arc(screenX, screenY, p.radius, 0, Math.PI * 2);
+        ctx.fillStyle = p.color;
+        ctx.fill();
+
+        // Spin Marker Line (slowed visually for fast rotators so spin direction is clear)
+        const visualSpinDays = Math.abs(p.spinDays) < 10 ? p.spinDays * 40 : p.spinDays;
+        const spinAngle = -(earthDays / visualSpinDays) * Math.PI * 2;
+        const markerX = screenX + Math.cos(spinAngle) * p.radius;
+        const markerY = screenY + Math.sin(spinAngle) * p.radius;
+
+        ctx.beginPath();
+        ctx.moveTo(screenX, screenY);
+        ctx.lineTo(markerX, markerY);
+        ctx.strokeStyle = "#ffffff";
+        ctx.lineWidth = 2;
+        ctx.stroke();
+
+        // Planet Name Label
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "12px sans-serif";
+        ctx.fillText(p.name, screenX + p.radius + 5, screenY + 4);
+      });
+
+      // Top-left helper legend
+      ctx.fillStyle = "#94a3b8";
+      ctx.font = "12px sans-serif";
+      ctx.fillText("All planets orbit Anticlockwise around the Sun.", 16, 24);
+      ctx.fillText("White line shows axial spin (fast rotators slowed visually to show direction).", 16, 42);
+
+      requestAnimationFrame(draw);
+    }
+
+    // Initialize UI and start animation
+    renderUI();
+    requestAnimationFrame(draw);
+  </script>
+</body>
+</html>
+
